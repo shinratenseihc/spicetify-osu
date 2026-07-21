@@ -24,7 +24,11 @@ export type OsuBeatmap = {
 export type OsuBeatmapset = {
 	id: number
 	title: string
+	title_unicode?: string
 	artist: string
+	artist_unicode?: string
+	source?: string
+	tags?: string
 	creator: string
 	status: string
 	play_count: number
@@ -32,24 +36,25 @@ export type OsuBeatmapset = {
 	bpm: number
 	covers: { list: string; card: string; cover: string }
 	beatmaps?: OsuBeatmap[]
+	_matchConfidence?: "exact" | "probable"
 }
 
-const BACKEND = "http://localhost:7270"
+const BACKEND = "http://127.0.0.1:7270"
 
-async function backendSearch(query: string): Promise<OsuBeatmapset[]> {
+async function backendSearch(query: string, signal?: AbortSignal): Promise<OsuBeatmapset[]> {
 	const url = `${BACKEND}/search?q=${encodeURIComponent(query)}`
-	const res = await fetch(url)
+	const res = await fetch(url, { signal })
 	if (!res.ok) throw new Error(`Backend error ${res.status}`)
 	const data = await res.json()
 	return data.beatmapsets as OsuBeatmapset[]
 }
 
-export async function searchBeatmapsets(query: string): Promise<OsuBeatmapset[]> {
-	return backendSearch(query)
+export async function searchBeatmapsets(query: string, signal?: AbortSignal): Promise<OsuBeatmapset[]> {
+	return backendSearch(query, signal)
 }
 
-export async function searchBeatmapsetsByArtist(artist: string): Promise<OsuBeatmapset[]> {
-	return backendSearch(artist)
+export async function searchBeatmapsetsByArtist(artist: string, signal?: AbortSignal): Promise<OsuBeatmapset[]> {
+	return backendSearch(artist, signal)
 }
 
 export async function openInLazer(beatmapsetId: number): Promise<void> {

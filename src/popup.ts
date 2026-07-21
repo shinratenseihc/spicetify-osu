@@ -6,6 +6,9 @@
 import { matchedMaps, artistMaps, currentArtist, currentTitle } from "./store"
 import { OsuBeatmapset } from "./osuApi"
 import { renderMapsInto } from "./renderer"
+import { searchBeatmapsets } from "./osuApi"
+import { setState } from "./store"
+import { escapeHtml } from "./dom"
 
 let popup: HTMLElement | null = null
 
@@ -50,9 +53,14 @@ export function openPopup(playerButton: HTMLElement | null) {
 		border-radius:10px;z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,0.5);
 	`
 
-	popup.appendChild(_buildHeader())
-
 	const row1 = _buildTabRow()
+	popup.appendChild(_buildHeader())
+	popup.appendChild(_buildManualSearch(async function(query) {
+		const maps = await searchBeatmapsets(query)
+		setState({ matchedMaps: maps.slice(0, 30) })
+		row1.tabTrack.textContent = `Track (${matchedMaps.length})`
+		setSource("tracks")
+	}))
 	popup.appendChild(row1.tabs)
 
 	const row2 = _buildModeRow()
@@ -128,8 +136,8 @@ function _buildHeader(): HTMLElement {
 			<button id="osu-popup-close" style="background:none;border:none;cursor:pointer;color:var(--spice-subtext);font-size:16px">✕</button>
 		</div>
 		<div style="font-size:11px;color:var(--spice-subtext);padding:5px 8px;background:rgba(255,255,255,0.05);border-radius:5px;">
-			<span style="opacity:0.6">Artist: </span><strong style="color:var(--spice-text)">${currentArtist}</strong>
-			&nbsp;&nbsp;<span style="opacity:0.6">Title: </span><strong style="color:var(--spice-text)">${currentTitle}</strong>
+			<span style="opacity:0.6">Artist: </span><strong style="color:var(--spice-text)">${escapeHtml(currentArtist)}</strong>
+			&nbsp;&nbsp;<span style="opacity:0.6">Title: </span><strong style="color:var(--spice-text)">${escapeHtml(currentTitle)}</strong>
 		</div>
 	`
 	return header
@@ -141,6 +149,37 @@ function _tabBtn(label: string, extraClass?: string): HTMLButtonElement {
 	if (extraClass) btn.className = extraClass
 	btn.style.cssText = `background:none;border:none;cursor:pointer;padding:7px 10px;font-size:11px;font-weight:600;border-bottom:2px solid transparent;color:var(--spice-subtext);white-space:nowrap;`
 	return btn
+}
+
+function _buildManualSearch(onSearch: (query: string) => Promise<void>): HTMLElement {
+	const wrapper = document.createElement("form")
+	wrapper.style.cssText = "display:flex;gap:6px;padding:8px 12px 0 12px;"
+	const input = document.createElement("input")
+	input.placeholder = "Recherche manuelle : artiste + titre"
+	input.style.cssText = "flex:1;min-width:0;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:5px;color:var(--spice-text);padding:6px 8px;font-size:11px;outline:none;"
+	const button = document.createElement("button")
+	button.type = "submit"
+	button.textContent = "Chercher"
+	button.style.cssText = "background:#FF66AA;color:#fff;border:0;border-radius:5px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;"
+	wrapper.appendChild(input)
+	wrapper.appendChild(button)
+	wrapper.onsubmit = async function(event) {
+		event.preventDefault()
+		const query = input.value.trim()
+		if (!query) return
+		button.disabled = true
+		button.textContent = "..."
+		try {
+			await onSearch(query)
+		} catch (error) {
+			console.error("[spicetify-osu] Manual search failed:", error)
+			Spicetify.showNotification("Recherche osu! impossible")
+		} finally {
+			button.disabled = false
+			button.textContent = "Chercher"
+		}
+	}
+	return wrapper
 }
 
 function _buildTabRow() {

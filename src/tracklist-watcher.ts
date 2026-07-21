@@ -6,6 +6,7 @@
  *   Title: .main-trackList-rowMainContent .encore-text-body-medium
  */
 import { searchBeatmapsets } from "./osuApi"
+import { rankMatchingBeatmaps } from "./matching"
 
 const OSU_BADGE_ATTR = "data-osu-checked"
 const resultCache = new Map<string, boolean>()
@@ -67,14 +68,7 @@ async function processQueue() {
 
 		try {
 			const maps = await searchBeatmapsets(`${item.artist} ${item.title}`)
-			const titleLower = item.title.toLowerCase()
-			const artistLower = item.artist.toLowerCase()
-			const found = maps.some(function(map) {
-				return map.title.toLowerCase().includes(titleLower)
-					|| titleLower.includes(map.title.toLowerCase())
-					|| map.artist.toLowerCase().includes(artistLower)
-					|| artistLower.includes(map.artist.toLowerCase())
-			})
+			const found = rankMatchingBeatmaps(item.artist, item.title, maps).length > 0
 			resultCache.set(item.cacheKey, found)
 			if (found) injectBadge(item.titleEl)
 		} catch {
