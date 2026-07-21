@@ -5,6 +5,7 @@
  */
 import { OsuBeatmapset, OsuBeatmap } from "./osuApi"
 import { openInLazer } from "./osuApi"
+import { escapeHtml } from "./dom"
 
 // ─── osu! color palette ───────────────────────────────────────────────────────
 // Matches the official osu! difficulty color scheme
@@ -46,7 +47,7 @@ function buildDiffTooltip(diff: OsuBeatmap): HTMLElement {
 		color:#ccc;line-height:1.8;white-space:nowrap;
 	`
 	panel.innerHTML = `
-		<div style="font-weight:700;color:#fff;margin-bottom:5px;">${diff.version}</div>
+		<div style="font-weight:700;color:#fff;margin-bottom:5px;">${escapeHtml(diff.version)}</div>
 		<div>⭐ <b style="color:#fff">${diff.difficulty_rating.toFixed(2)}</b> stars &nbsp; 🎵 <b style="color:#fff">${nps}</b> NPS</div>
 		<div>⏱ <b style="color:#fff">${fmtTime(diff.hit_length)}</b> drain &nbsp; / &nbsp; <b style="color:#fff">${fmtTime(diff.total_length)}</b> total</div>
 		<div>○ <b style="color:#fff">${diff.count_circles}</b> circles &nbsp; ◇ <b style="color:#fff">${diff.count_sliders}</b> sliders</div>
@@ -84,7 +85,7 @@ export function renderDiffBadges(beatmaps: OsuBeatmapset["beatmaps"]): HTMLEleme
 		// Petit cercle coloré + nom de la difficulté + étoiles
 		badge.innerHTML = `
 			<span style="width:7px;height:7px;border-radius:50%;background:${color};flex-shrink:0;"></span>
-			<span>${diff.version}</span>
+			<span>${escapeHtml(diff.version)}</span>
 			<span style="opacity:0.7">${stars}★</span>
 		`
 		badge.appendChild(tooltip)
@@ -126,20 +127,25 @@ export function renderBeatmapRow(map: OsuBeatmapset, onOpen: () => void): HTMLEl
 
 	const metaEl = document.createElement("div")
 	metaEl.style.cssText = "font-size:11px;color:var(--spice-subtext);margin-top:2px;"
-	metaEl.innerHTML = `${map.artist} • <span style="opacity:0.7">${map.creator}</span>`
+	metaEl.innerHTML = `${escapeHtml(map.artist)} • <span style="opacity:0.7">${escapeHtml(map.creator)}</span>`
 
 	const statsEl = document.createElement("div")
 	statsEl.style.cssText = "display:flex;gap:10px;margin-top:5px;font-size:10px;color:var(--spice-subtext);"
 	statsEl.innerHTML = `
 		<span title="Play count">▶ ${fmtNum(map.play_count || 0)}</span>
 		<span title="Favourites">♥ ${fmtNum(map.favourite_count || 0)}</span>
-		<span style="opacity:0.5">${map.status}</span>
+		<span style="opacity:0.5">${escapeHtml(map.status)}</span>
 	`
-
 	info.appendChild(titleEl)
 	info.appendChild(metaEl)
 	info.appendChild(renderDiffBadges(map.beatmaps))
 	info.appendChild(statsEl)
+	if (map._matchConfidence) {
+		const confidence = document.createElement("span")
+		confidence.textContent = map._matchConfidence === "exact" ? "Correspondance exacte" : "Correspondance probable"
+		confidence.style.cssText = `display:inline-block;margin-top:5px;padding:1px 6px;border-radius:10px;font-size:9px;font-weight:700;color:${map._matchConfidence === "exact" ? "#8ee6a1" : "#ffd166"};background:rgba(255,255,255,0.06);`
+		info.appendChild(confidence)
+	}
 
 	const btn = document.createElement("button")
 	btn.style.cssText = `

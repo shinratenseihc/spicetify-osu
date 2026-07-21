@@ -14,6 +14,9 @@ A Spicetify extension that automatically searches osu! beatmaps for the song cur
 - Detects the current track playing in Spotify
 - Searches osu! for matching beatmaps automatically
 - Shows a popup with two tabs: **Track** (direct matches) and **Artist** (all maps from that artist)
+- Uses Unicode-aware artist/title matching and track duration to reduce false positives
+- Cancels obsolete searches on rapid skips and caches backend searches for one hour
+- Provides a manual search when Spotify and osu! metadata differ
 - Displays difficulty badges, play count, and favourites for each beatmap
 - One click opens the beatmap directly in **osu!lazer** via `osu://` deep link
 
@@ -68,7 +71,7 @@ Edit `config.json`:
 
 ```bash
 npm install
-npx gulp build
+npm run build
 ```
 
 ### 5. Install the Spicetify extension
@@ -81,13 +84,15 @@ spicetify apply
 
 ### 6. Start the backend
 
-The backend needs to run in the background. It auto-starts with Windows via `start-backend.vbs` (already configured).
+The backend needs to run in the background while Spotify is open.
 
 To run it manually:
 
 ```bash
 python backend.py
 ```
+
+To start and stop it automatically with Spotify, launch `spicetify-osu-watch.ps1` at Windows startup. The watcher uses paths relative to the project, prevents duplicate instances and stops only the backend process it created.
 
 ---
 
@@ -106,9 +111,12 @@ src/
   main.ts           # Entry point only: init, wait for DOM, listen for track changes
   store.ts          # Shared state (current track, search results, loading flag)
   osuApi.ts         # All HTTP calls to the local backend
+  matching.ts       # Unicode/title/artist/duration matching and ranking
+  dom.ts            # Escaping of external metadata before HTML rendering
   player-button.ts  # The osu! button in the Spotify player bar
   popup.ts          # The beatmap popup: tabs, header, open/close lifecycle
   renderer.ts       # Pure rendering: difficulty badges, stats, beatmap rows
+  tracklist-watcher.ts # Playlist badges and request queue
 ```
 
 **Where to look depending on what you want to change:**
@@ -116,11 +124,13 @@ src/
 | Goal | File |
 |---|---|
 | Change how maps are fetched / matched | `main.ts` |
+| Tune matching thresholds | `matching.ts` |
 | Add a new field to the API response | `osuApi.ts` |
 | Change the popup layout or tabs | `popup.ts` |
 | Change how difficulty badges look | `renderer.ts` |
 | Change the player bar button | `player-button.ts` |
 | Add new shared state | `store.ts` |
+| Change playlist badges | `tracklist-watcher.ts` |
 | Change the backend proxy / API auth | `backend.py` |
 
 ---
@@ -141,13 +151,23 @@ spicetify-osu/
 ├── config.json             # Your osu! credentials (not committed)
 ├── config.example.json     # Example config
 ├── start-backend.vbs       # Silent Windows autostart script
-├── gulpfile.ts             # Build system
+├── tests/                  # Node and Python tests
 └── dist/                   # Compiled output (not committed)
 ```
 
 ---
 
 ## Contributing
+
+Before opening a pull request:
+
+```bash
+npm test
+npm run check
+npm run build
+```
+
+The frontend build uses esbuild and the backend uses only Python's standard library.
 
 Issues and pull requests are welcome. If you fork this project, any modifications must remain open source under the same GPL v3 license — meaning improvements come back to the community.
 

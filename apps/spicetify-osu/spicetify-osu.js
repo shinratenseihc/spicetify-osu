@@ -1,536 +1,71 @@
-(function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof require&&require;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof require&&require,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
-"use strict";
-
-var __awaiter = this && this.__awaiter || function (thisArg, _arguments, P, generator) {
-  function adopt(value) {
-    return value instanceof P ? value : new P(function (resolve) {
-      resolve(value);
-    });
-  }
-  return new (P || (P = Promise))(function (resolve, reject) {
-    function fulfilled(value) {
-      try {
-        step(generator.next(value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function rejected(value) {
-      try {
-        step(generator["throw"](value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function step(result) {
-      result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected);
-    }
-    step((generator = generator.apply(thisArg, _arguments || [])).next());
-  });
-};
-var __importDefault = this && this.__importDefault || function (mod) {
-  return mod && mod.__esModule ? mod : {
-    "default": mod
-  };
-};
-Object.defineProperty(exports, "__esModule", {
-  value: true
-});
-const react_1 = __importDefault(require("react"));
-const react_dom_1 = __importDefault(require("react-dom"));
-const ui_1 = require("./ui");
-function main() {
-  var _a, _b, _c;
-  return __awaiter(this, void 0, void 0, function* () {
-    while (!((_a = Spicetify === null || Spicetify === void 0 ? void 0 : Spicetify.Player) === null || _a === void 0 ? void 0 : _a.data) || !(Spicetify === null || Spicetify === void 0 ? void 0 : Spicetify.LocalStorage)) {
-      yield new Promise(r => setTimeout(r, 100));
-    }
-    // Register as a custom app page
-    const root = document.createElement("div");
-    root.id = "spicetify-osu-root";
-    root.style.cssText = "width:100%;height:100%;overflow:auto;";
-    react_dom_1.default.render(react_1.default.createElement(ui_1.OsuApp, null), root);
-    // Hook into Spicetify custom app render
-    // @ts-ignore
-    if ((_c = (_b = window.Spicetify) === null || _b === void 0 ? void 0 : _b.Platform) === null || _c === void 0 ? void 0 : _c.History) {
-      // @ts-ignore
-      Spicetify.Platform.History.listen(({
-        pathname
-      }) => {
-        if (pathname.startsWith("/spicetify-osu")) {
-          const container = document.querySelector(".main-view-container__scroll-node-child");
-          if (container && !container.contains(root)) {
-            container.innerHTML = "";
-            container.appendChild(root);
-          }
-        }
-      });
-    }
-  });
-}
-exports.default = main;
-},{"./ui":3,"react":"react","react-dom":"react-dom"}],2:[function(require,module,exports){
-"use strict";
-
-// osu! API v2 - client credentials (no user login needed)
-var __awaiter = this && this.__awaiter || function (thisArg, _arguments, P, generator) {
-  function adopt(value) {
-    return value instanceof P ? value : new P(function (resolve) {
-      resolve(value);
-    });
-  }
-  return new (P || (P = Promise))(function (resolve, reject) {
-    function fulfilled(value) {
-      try {
-        step(generator.next(value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function rejected(value) {
-      try {
-        step(generator["throw"](value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function step(result) {
-      result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected);
-    }
-    step((generator = generator.apply(thisArg, _arguments || [])).next());
-  });
-};
-Object.defineProperty(exports, "__esModule", {
-  value: true
-});
-exports.openInLazer = exports.searchBeatmapsets = void 0;
-let cache = null;
-function getToken() {
-  return __awaiter(this, void 0, void 0, function* () {
-    if (cache && Date.now() < cache.expiry) return cache.token;
-    const clientId = Spicetify.LocalStorage.get("osu:clientId");
-    const clientSecret = Spicetify.LocalStorage.get("osu:clientSecret");
-    if (!clientId || !clientSecret) throw new Error("osu! credentials missing");
-    const res = yield fetch("https://osu.ppy.sh/oauth/token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        client_id: parseInt(clientId),
-        client_secret: clientSecret,
-        grant_type: "client_credentials",
-        scope: "public"
-      })
-    });
-    const data = yield res.json();
-    cache = {
-      token: data.access_token,
-      expiry: Date.now() + (data.expires_in - 60) * 1000
-    };
-    return cache.token;
-  });
-}
-function searchBeatmapsets(query) {
-  return __awaiter(this, void 0, void 0, function* () {
-    const token = yield getToken();
-    const url = new URL("https://osu.ppy.sh/api/v2/beatmapsets/search");
-    url.searchParams.set("q", query);
-    url.searchParams.set("s", "any"); // any status (ranked, loved, graveyard...)
-    const res = yield fetch(url.toString(), {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      }
-    });
-    if (!res.ok) throw new Error(`osu! API error ${res.status}`);
-    const data = yield res.json();
-    return data.beatmapsets;
-  });
-}
-exports.searchBeatmapsets = searchBeatmapsets;
-function openInLazer(beatmapsetId) {
-  const a = document.createElement("a");
-  a.href = `osu://s/${beatmapsetId}`;
-  a.style.display = "none";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-exports.openInLazer = openInLazer;
-},{}],3:[function(require,module,exports){
-"use strict";
-
-var __awaiter = this && this.__awaiter || function (thisArg, _arguments, P, generator) {
-  function adopt(value) {
-    return value instanceof P ? value : new P(function (resolve) {
-      resolve(value);
-    });
-  }
-  return new (P || (P = Promise))(function (resolve, reject) {
-    function fulfilled(value) {
-      try {
-        step(generator.next(value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function rejected(value) {
-      try {
-        step(generator["throw"](value));
-      } catch (e) {
-        reject(e);
-      }
-    }
-    function step(result) {
-      result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected);
-    }
-    step((generator = generator.apply(thisArg, _arguments || [])).next());
-  });
-};
-var __importDefault = this && this.__importDefault || function (mod) {
-  return mod && mod.__esModule ? mod : {
-    "default": mod
-  };
-};
-Object.defineProperty(exports, "__esModule", {
-  value: true
-});
-exports.OsuApp = void 0;
-const react_1 = __importDefault(require("react"));
-const osuApi_1 = require("./osuApi");
-const styles = {
-  page: {
-    padding: "24px",
-    color: "var(--spice-text)",
-    fontFamily: "inherit"
-  },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    gap: "12px",
-    marginBottom: "20px"
-  },
-  logo: {
-    width: "32px",
-    height: "32px",
-    opacity: 0.9
-  },
-  title: {
-    fontSize: "22px",
-    fontWeight: 700,
-    margin: 0
-  },
-  section: {
-    marginBottom: "24px"
-  },
-  label: {
-    display: "block",
-    fontSize: "12px",
-    color: "var(--spice-subtext)",
-    marginBottom: "6px",
-    textTransform: "uppercase",
-    letterSpacing: "0.1em"
-  },
-  input: {
-    width: "100%",
-    padding: "8px 12px",
-    borderRadius: "6px",
-    border: "1px solid rgba(255,255,255,0.15)",
-    background: "rgba(255,255,255,0.07)",
-    color: "var(--spice-text)",
-    fontSize: "14px",
-    boxSizing: "border-box"
-  },
-  btn: {
-    padding: "8px 16px",
-    borderRadius: "6px",
-    border: "none",
-    cursor: "pointer",
-    fontSize: "13px",
-    fontWeight: 600
-  },
-  btnPrimary: {
-    background: "var(--spice-button)",
-    color: "var(--spice-button-text)"
-  },
-  btnOutline: {
-    background: "transparent",
-    color: "var(--spice-text)",
-    border: "1px solid rgba(255,255,255,0.2)"
-  },
-  table: {
-    width: "100%",
-    borderCollapse: "collapse"
-  },
-  th: {
-    textAlign: "left",
-    padding: "8px 12px",
-    fontSize: "11px",
-    color: "var(--spice-subtext)",
-    textTransform: "uppercase",
-    letterSpacing: "0.1em",
-    borderBottom: "1px solid rgba(255,255,255,0.1)"
-  },
-  td: {
-    padding: "10px 12px",
-    borderBottom: "1px solid rgba(255,255,255,0.07)",
-    verticalAlign: "middle"
-  },
-  cover: {
-    width: "48px",
-    height: "48px",
-    borderRadius: "4px",
-    objectFit: "cover"
-  },
-  trackName: {
-    fontSize: "13px",
-    fontWeight: 600,
-    color: "var(--spice-text)"
-  },
-  trackSub: {
-    fontSize: "11px",
-    color: "var(--spice-subtext)",
-    marginTop: "2px"
-  },
-  status: {
-    fontSize: "10px",
-    padding: "2px 6px",
-    borderRadius: "4px",
-    background: "rgba(255,255,255,0.1)",
-    color: "var(--spice-subtext)"
-  }
-};
-class OsuApp extends react_1.default.Component {
-  constructor(props) {
-    var _a, _b;
-    super(props);
-    this.state = {
-      maps: [],
-      loading: false,
-      error: null,
-      query: "",
-      clientId: (_a = Spicetify.LocalStorage.get("osu:clientId")) !== null && _a !== void 0 ? _a : "",
-      clientSecret: (_b = Spicetify.LocalStorage.get("osu:clientSecret")) !== null && _b !== void 0 ? _b : "",
-      saved: false
-    };
-  }
-  componentDidMount() {
-    // Auto-search current track when plugin opens
-    this.searchCurrentTrack();
-    // Listen for track changes
-    Spicetify.Player.addEventListener("songchange", () => this.searchCurrentTrack());
-  }
-  getCurrentTrackQuery() {
-    var _a, _b, _c, _d;
-    const meta = (_b = (_a = Spicetify.Player.data) === null || _a === void 0 ? void 0 : _a.item) === null || _b === void 0 ? void 0 : _b.metadata;
-    if (!meta) return "";
-    const artist = (_c = meta["artist_name"]) !== null && _c !== void 0 ? _c : "";
-    const title = (_d = meta["title"]) !== null && _d !== void 0 ? _d : "";
-    return `${artist} ${title}`.trim();
-  }
-  searchCurrentTrack() {
-    return __awaiter(this, void 0, void 0, function* () {
-      const query = this.getCurrentTrackQuery();
-      if (!query) return;
-      this.setState({
-        query
-      });
-      yield this.doSearch(query);
-    });
-  }
-  doSearch(query) {
-    return __awaiter(this, void 0, void 0, function* () {
-      if (!query.trim()) return;
-      this.setState({
-        loading: true,
-        error: null,
-        maps: []
-      });
-      try {
-        const maps = yield (0, osuApi_1.searchBeatmapsets)(query);
-        this.setState({
-          maps,
-          loading: false
-        });
-      } catch (e) {
-        this.setState({
-          error: e.message,
-          loading: false
-        });
-      }
-    });
-  }
-  saveCredentials() {
-    Spicetify.LocalStorage.set("osu:clientId", this.state.clientId);
-    Spicetify.LocalStorage.set("osu:clientSecret", this.state.clientSecret);
-    this.setState({
-      saved: true
-    });
-    setTimeout(() => this.setState({
-      saved: false
-    }), 2000);
-  }
-  render() {
-    const {
-      maps,
-      loading,
-      error,
-      query,
-      clientId,
-      clientSecret,
-      saved
-    } = this.state;
-    const hasCredentials = !!clientId && !!clientSecret;
-    return react_1.default.createElement("div", {
-      style: styles.page
-    }, react_1.default.createElement("div", {
-      style: styles.header
-    }, react_1.default.createElement("svg", {
-      style: styles.logo,
-      viewBox: "0 0 128 128"
-    }, react_1.default.createElement("circle", {
-      cx: "64",
-      cy: "64",
-      r: "56",
-      fill: "none",
-      stroke: "currentColor",
-      strokeWidth: "12"
-    }), react_1.default.createElement("circle", {
-      cx: "64",
-      cy: "64",
-      r: "24",
-      fill: "currentColor"
-    })), react_1.default.createElement("h1", {
-      style: styles.title
-    }, "osu! Search")), react_1.default.createElement("div", {
-      style: styles.section
-    }, react_1.default.createElement("label", {
-      style: styles.label
-    }, "osu! Client ID"), react_1.default.createElement("input", {
-      style: Object.assign(Object.assign({}, styles.input), {
-        marginBottom: "8px"
-      }),
-      type: "text",
-      value: clientId,
-      placeholder: "Client ID",
-      onChange: e => this.setState({
-        clientId: e.target.value
-      })
-    }), react_1.default.createElement("label", {
-      style: styles.label
-    }, "osu! Client Secret"), react_1.default.createElement("input", {
-      style: Object.assign(Object.assign({}, styles.input), {
-        marginBottom: "8px"
-      }),
-      type: "password",
-      value: clientSecret,
-      placeholder: "Client Secret",
-      onChange: e => this.setState({
-        clientSecret: e.target.value
-      })
-    }), react_1.default.createElement("button", {
-      style: Object.assign(Object.assign({}, styles.btn), styles.btnOutline),
-      onClick: () => this.saveCredentials()
-    }, saved ? "✓ Saved!" : "Save credentials")), react_1.default.createElement("div", {
-      style: {
-        display: "flex",
-        gap: "8px",
-        marginBottom: "20px"
-      }
-    }, react_1.default.createElement("input", {
-      style: Object.assign(Object.assign({}, styles.input), {
-        flex: 1
-      }),
-      type: "text",
-      value: query,
-      placeholder: "Search beatmaps...",
-      onChange: e => this.setState({
-        query: e.target.value
-      }),
-      onKeyDown: e => e.key === "Enter" && this.doSearch(query)
-    }), react_1.default.createElement("button", {
-      style: Object.assign(Object.assign({}, styles.btn), styles.btnPrimary),
-      onClick: () => this.doSearch(query)
-    }, "Search"), react_1.default.createElement("button", {
-      style: Object.assign(Object.assign({}, styles.btn), styles.btnOutline),
-      onClick: () => this.searchCurrentTrack(),
-      title: "Search current track"
-    }, "\u266A")), loading && react_1.default.createElement("div", {
-      style: {
-        color: "var(--spice-subtext)",
-        padding: "20px 0"
-      }
-    }, "Searching..."), error && react_1.default.createElement("div", {
-      style: {
-        color: "#f44336",
-        padding: "12px",
-        background: "rgba(244,67,54,0.1)",
-        borderRadius: "6px",
-        marginBottom: "16px"
-      }
-    }, error), !loading && maps.length > 0 && this.renderTable(), !loading && !error && maps.length === 0 && query && react_1.default.createElement("div", {
-      style: {
-        color: "var(--spice-subtext)",
-        padding: "20px 0"
-      }
-    }, "No results."));
-  }
-  renderTable() {
-    return react_1.default.createElement("table", {
-      style: styles.table
-    }, react_1.default.createElement("thead", null, react_1.default.createElement("tr", null, react_1.default.createElement("th", {
-      style: styles.th
-    }), react_1.default.createElement("th", {
-      style: styles.th
-    }, "Title"), react_1.default.createElement("th", {
-      style: styles.th
-    }, "Artist"), react_1.default.createElement("th", {
-      style: styles.th
-    }, "Mapper"), react_1.default.createElement("th", {
-      style: styles.th
-    }, "Status"), react_1.default.createElement("th", {
-      style: styles.th
-    }, "Open"))), react_1.default.createElement("tbody", null, this.state.maps.map(map => react_1.default.createElement("tr", {
-      key: map.id,
-      style: {
-        cursor: "default"
-      }
-    }, react_1.default.createElement("td", {
-      style: styles.td
-    }, react_1.default.createElement("img", {
-      src: map.covers.list,
-      style: styles.cover
-    })), react_1.default.createElement("td", {
-      style: styles.td
-    }, react_1.default.createElement("div", {
-      style: styles.trackName
-    }, map.title)), react_1.default.createElement("td", {
-      style: styles.td
-    }, react_1.default.createElement("div", {
-      style: styles.trackSub
-    }, map.artist)), react_1.default.createElement("td", {
-      style: styles.td
-    }, react_1.default.createElement("div", {
-      style: styles.trackSub
-    }, map.creator)), react_1.default.createElement("td", {
-      style: styles.td
-    }, react_1.default.createElement("span", {
-      style: styles.status
-    }, map.status)), react_1.default.createElement("td", {
-      style: styles.td
-    }, react_1.default.createElement("button", {
-      style: Object.assign(Object.assign(Object.assign({}, styles.btn), styles.btnPrimary), {
-        marginRight: "6px"
-      }),
-      onClick: () => (0, osuApi_1.openInLazer)(map.id),
-      title: "Open in osu!lazer"
-    }, "\u25B6 osu!"), react_1.default.createElement("button", {
-      style: Object.assign(Object.assign({}, styles.btn), styles.btnOutline),
-      onClick: () => window.open(`https://osu.ppy.sh/beatmapsets/${map.id}`, "_blank"),
-      title: "View on website"
-    }, "\uD83C\uDF10"))))));
-  }
-}
-exports.OsuApp = OsuApp;
-},{"./osuApi":2,"react":"react"}]},{},[1]);
+(()=>{var R="http://127.0.0.1:7270";async function D(t,e){let n=`${R}/search?q=${encodeURIComponent(t)}`,r=await fetch(n,{signal:e});if(!r.ok)throw new Error(`Backend error ${r.status}`);return(await r.json()).beatmapsets}async function g(t,e){return D(t,e)}async function K(t,e){return D(t,e)}async function G(t){await fetch(`${R}/open?id=${t}`)}var C=null,A="",_="",f=[],x=[],rt=!1;function b(t){t.currentTrackId!==void 0&&(C=t.currentTrackId),t.currentArtist!==void 0&&(A=t.currentArtist),t.currentTitle!==void 0&&(_=t.currentTitle),t.matchedMaps!==void 0&&(f=t.matchedMaps),t.artistMaps!==void 0&&(x=t.artistMaps),t.searching!==void 0&&(rt=t.searching)}function m(t){return String(t!=null?t:"").replace(/[&<>'"]/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"})[e]||e)}var ot="#FF66AA";function it(t){return t<2?"#88CCFF":t<3?"#88DD88":t<4?"#FFCC22":t<5?"#FF6655":t<6.5?"#AA44FF":"#000000"}function W(t){return t>=1e6?(t/1e6).toFixed(1)+"M":t>=1e3?(t/1e3).toFixed(1)+"K":t.toString()}function V(t){let e=Math.floor(t/60),n=t%60;return`${e}:${n.toString().padStart(2,"0")}`}function st(t){let e=(t.count_circles||0)+(t.count_sliders||0),n=t.hit_length>0?(e/t.hit_length).toFixed(2):"?",r=document.createElement("div");return r.style.cssText=`
+		display:none;position:absolute;z-index:10000;bottom:28px;left:0;
+		background:#1a1a1a;border:1px solid rgba(255,255,255,0.15);
+		border-radius:8px;padding:10px 12px;min-width:185px;
+		box-shadow:0 4px 16px rgba(0,0,0,0.6);font-size:11px;
+		color:#ccc;line-height:1.8;white-space:nowrap;
+	`,r.innerHTML=`
+		<div style="font-weight:700;color:#fff;margin-bottom:5px;">${m(t.version)}</div>
+		<div>\u2B50 <b style="color:#fff">${t.difficulty_rating.toFixed(2)}</b> stars &nbsp; \u{1F3B5} <b style="color:#fff">${n}</b> NPS</div>
+		<div>\u23F1 <b style="color:#fff">${V(t.hit_length)}</b> drain &nbsp; / &nbsp; <b style="color:#fff">${V(t.total_length)}</b> total</div>
+		<div>\u25CB <b style="color:#fff">${t.count_circles}</b> circles &nbsp; \u25C7 <b style="color:#fff">${t.count_sliders}</b> sliders</div>
+		<div style="margin-top:4px;border-top:1px solid rgba(255,255,255,0.1);padding-top:4px;color:#999;">
+			AR <b style="color:#fff">${t.ar}</b> &nbsp; CS <b style="color:#fff">${t.cs}</b> &nbsp; OD <b style="color:#fff">${t.accuracy}</b> &nbsp; HP <b style="color:#fff">${t.drain}</b>
+		</div>
+	`,r}function at(t){let e=document.createElement("div");return e.style.cssText="display:flex;flex-wrap:wrap;gap:3px;margin-top:5px;position:relative;",!t||t.length===0||[...t].sort(function(r,o){return r.difficulty_rating-o.difficulty_rating}).forEach(function(r){let o=it(r.difficulty_rating),i=r.difficulty_rating.toFixed(1),a=st(r),s=document.createElement("span");s.style.cssText=`
+			display:inline-flex;align-items:center;gap:4px;
+			background:rgba(0,0,0,0.3);border:1px solid ${o};
+			color:${o};font-size:10px;font-weight:700;
+			padding:2px 7px;border-radius:20px;cursor:pointer;
+			position:relative;transition:background 0.1s;
+		`,s.innerHTML=`
+			<span style="width:7px;height:7px;border-radius:50%;background:${o};flex-shrink:0;"></span>
+			<span>${m(r.version)}</span>
+			<span style="opacity:0.7">${i}\u2605</span>
+		`,s.appendChild(a),s.onmouseenter=function(){s.style.background=o+"22",a.style.display="block"},s.onmouseleave=function(){s.style.background="rgba(0,0,0,0.3)",a.style.display="none"},e.appendChild(s)}),e}function ct(t,e){let n=document.createElement("div");n.style.cssText="display:flex;align-items:flex-start;gap:10px;padding:8px;border-radius:6px;margin-bottom:4px;background:rgba(255,255,255,0.04);transition:background 0.1s;",n.onmouseenter=function(){n.style.background="rgba(255,255,255,0.08)"},n.onmouseleave=function(){n.style.background="rgba(255,255,255,0.04)"};let r=document.createElement("img");r.src=t.covers.list||t.covers.card||t.covers.cover,r.style.cssText="width:52px;height:52px;border-radius:4px;object-fit:cover;flex-shrink:0;margin-top:2px;background:rgba(255,255,255,0.1);",r.onerror=function(){r.style.visibility="hidden"};let o=document.createElement("div");o.style.cssText="flex:1;min-width:0;";let i=document.createElement("div");i.style.cssText="font-size:13px;font-weight:600;color:var(--spice-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",i.textContent=t.title;let a=document.createElement("div");a.style.cssText="font-size:11px;color:var(--spice-subtext);margin-top:2px;",a.innerHTML=`${m(t.artist)} \u2022 <span style="opacity:0.7">${m(t.creator)}</span>`;let s=document.createElement("div");if(s.style.cssText="display:flex;gap:10px;margin-top:5px;font-size:10px;color:var(--spice-subtext);",s.innerHTML=`
+		<span title="Play count">\u25B6 ${W(t.play_count||0)}</span>
+		<span title="Favourites">\u2665 ${W(t.favourite_count||0)}</span>
+		<span style="opacity:0.5">${m(t.status)}</span>
+	`,o.appendChild(i),o.appendChild(a),o.appendChild(at(t.beatmaps)),o.appendChild(s),t._matchConfidence){let p=document.createElement("span");p.textContent=t._matchConfidence==="exact"?"Correspondance exacte":"Correspondance probable",p.style.cssText=`display:inline-block;margin-top:5px;padding:1px 6px;border-radius:10px;font-size:9px;font-weight:700;color:${t._matchConfidence==="exact"?"#8ee6a1":"#ffd166"};background:rgba(255,255,255,0.06);`,o.appendChild(p)}let c=document.createElement("button");return c.style.cssText=`
+		background:${ot};color:#fff;border:none;border-radius:5px;
+		padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;
+		flex-shrink:0;margin-top:2px;transition:opacity 0.1s;
+	`,c.textContent="\u25B6 osu!",c.onmouseenter=function(){c.style.opacity="0.85"},c.onmouseleave=function(){c.style.opacity="1"},c.onclick=function(){G(t.id),e()},n.appendChild(r),n.appendChild(o),n.appendChild(c),n}function U(t,e,n){if(e.length===0){let r=document.createElement("div");r.style.cssText="padding:20px;text-align:center;color:var(--spice-subtext);font-size:13px;opacity:0.6;",r.textContent="No results found",t.appendChild(r);return}e.forEach(function(r){t.appendChild(ct(r,n))})}var u=null,lt=[{key:"osu",label:"osu!",emoji:"\u2299"},{key:"taiko",label:"Taiko",emoji:"\u{1F941}"},{key:"fruits",label:"Catch",emoji:"\u{1F34E}"},{key:"mania",label:"Mania",emoji:"\u{1F3B9}"}];function ut(t,e){let n=[];return t.forEach(function(r){let o=(r.beatmaps||[]).filter(function(i){return i.mode===e});o.length>0&&n.push(Object.assign({},r,{beatmaps:o}))}),n}function y(){u==null||u.remove(),u=null}function Q(t){var p;y(),u=document.createElement("div"),u.id="spicetify-osu-popup",u.style.cssText=`
+		position:fixed;bottom:90px;right:16px;width:500px;max-height:540px;
+		display:flex;flex-direction:column;
+		background:var(--spice-card);border:1px solid rgba(255,255,255,0.1);
+		border-radius:10px;z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,0.5);
+	`;let e=mt();u.appendChild(pt()),u.appendChild(dt(async function(l){let d=await g(l);b({matchedMaps:d.slice(0,30)}),e.tabTrack.textContent=`Track (${f.length})`,s("tracks")})),u.appendChild(e.tabs);let n=ft();u.appendChild(n.tabs);let r=document.createElement("div");r.style.cssText="overflow-y:auto;padding:10px 12px;flex:1;",u.appendChild(r);let o=f.length>0?"tracks":"artist",i="all";function a(){r.innerHTML="";let l=o==="tracks"?f:x,d=i==="all"?l:ut(l,i);U(r,d,y)}function s(l){o=l,e.tabTrack.style.color=l==="tracks"?"var(--spice-text)":"var(--spice-subtext)",e.tabTrack.style.borderBottomColor=l==="tracks"?"#FF66AA":"transparent",e.tabArtist.style.color=l==="artist"?"var(--spice-text)":"var(--spice-subtext)",e.tabArtist.style.borderBottomColor=l==="artist"?"#FF66AA":"transparent",a()}function c(l,d){i=l,n.tabs.querySelectorAll(".osu-mode-tab").forEach(function(v){v.style.color="var(--spice-subtext)",v.style.borderBottomColor="transparent"}),d.style.color="var(--spice-text)",d.style.borderBottomColor="#FF66AA",a()}e.tabTrack.onclick=function(){s("tracks")},e.tabArtist.onclick=function(){s("artist")},n.modeButtons.forEach(function(l){l.btn.onclick=function(){c(l.key,l.btn)}}),s(o),c("all",n.modeButtons[0].btn),document.body.appendChild(u),(p=u.querySelector("#osu-popup-close"))==null||p.addEventListener("click",y),setTimeout(function(){document.addEventListener("click",function(l){u&&!u.contains(l.target)&&l.target!==t&&y()},{once:!0})},100)}function pt(){let t=document.createElement("div");return t.style.cssText="padding:12px 12px 0 12px;flex-shrink:0;",t.innerHTML=`
+		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+			<div style="display:flex;align-items:center;gap:8px;">
+				<svg width="14" height="14" viewBox="0 0 128 128">
+					<circle cx="64" cy="64" r="56" fill="none" stroke="#FF66AA" stroke-width="12"/>
+					<circle cx="64" cy="64" r="22" fill="#FF66AA"/>
+				</svg>
+				<span style="font-size:13px;font-weight:700;color:var(--spice-text)">osu! Beatmaps</span>
+			</div>
+			<button id="osu-popup-close" style="background:none;border:none;cursor:pointer;color:var(--spice-subtext);font-size:16px">\u2715</button>
+		</div>
+		<div style="font-size:11px;color:var(--spice-subtext);padding:5px 8px;background:rgba(255,255,255,0.05);border-radius:5px;">
+			<span style="opacity:0.6">Artist: </span><strong style="color:var(--spice-text)">${m(A)}</strong>
+			&nbsp;&nbsp;<span style="opacity:0.6">Title: </span><strong style="color:var(--spice-text)">${m(_)}</strong>
+		</div>
+	`,t}function M(t,e){let n=document.createElement("button");return n.textContent=t,e&&(n.className=e),n.style.cssText="background:none;border:none;cursor:pointer;padding:7px 10px;font-size:11px;font-weight:600;border-bottom:2px solid transparent;color:var(--spice-subtext);white-space:nowrap;",n}function dt(t){let e=document.createElement("form");e.style.cssText="display:flex;gap:6px;padding:8px 12px 0 12px;";let n=document.createElement("input");n.placeholder="Recherche manuelle : artiste + titre",n.style.cssText="flex:1;min-width:0;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:5px;color:var(--spice-text);padding:6px 8px;font-size:11px;outline:none;";let r=document.createElement("button");return r.type="submit",r.textContent="Chercher",r.style.cssText="background:#FF66AA;color:#fff;border:0;border-radius:5px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;",e.appendChild(n),e.appendChild(r),e.onsubmit=async function(o){o.preventDefault();let i=n.value.trim();if(i){r.disabled=!0,r.textContent="...";try{await t(i)}catch(a){console.error("[spicetify-osu] Manual search failed:",a),Spicetify.showNotification("Recherche osu! impossible")}finally{r.disabled=!1,r.textContent="Chercher"}}},e}function mt(){let t=document.createElement("div");t.style.cssText="display:flex;border-bottom:1px solid rgba(255,255,255,0.1);flex-shrink:0;padding:0 12px;margin-top:8px;";let e=M(`Track (${f.length})`),n=M(`Artist (${x.length})`);return t.appendChild(e),t.appendChild(n),{tabs:t,tabTrack:e,tabArtist:n}}function ft(){let t=document.createElement("div");t.style.cssText="display:flex;border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;padding:0 12px;background:rgba(255,255,255,0.02);";let e=[],n=M("All","osu-mode-tab");return t.appendChild(n),e.push({key:"all",btn:n}),lt.forEach(function(r){let o=M(`${r.emoji} ${r.label}`,"osu-mode-tab");t.appendChild(o),e.push({key:r.key,btn:o})}),{tabs:t,modeButtons:e}}var k=null;function J(){var e;let t=(e=document.querySelector(".main-nowPlayingBar-extraControls"))!=null?e:document.querySelector(".extra-controls-container");!t||document.getElementById("spicetify-osu-btn")||(k=bt(),k.style.display="none",t.prepend(k))}function S(t){k&&(k.style.display=t?"flex":"none")}function bt(){let t=document.createElement("button");return t.id="spicetify-osu-btn",t.style.cssText=`
+		background:transparent;border:none;cursor:pointer;
+		padding:4px 8px;border-radius:4px;
+		color:var(--spice-subtext);font-size:12px;font-weight:600;
+		display:flex;align-items:center;gap:6px;
+		opacity:0.6;transition:opacity 0.15s,color 0.15s;
+	`,t.onmouseenter=()=>{t.style.opacity="1",t.style.color="var(--spice-text)"},t.onmouseleave=()=>{t.style.opacity="0.6",t.style.color="var(--spice-subtext)"},t.onclick=()=>{(f.length>0||x.length>0)&&Q(t)},t.innerHTML=`
+		<svg width="16" height="16" viewBox="0 0 128 128" fill="currentColor">
+			<circle cx="64" cy="64" r="56" fill="none" stroke="currentColor" stroke-width="12"/>
+			<circle cx="64" cy="64" r="22" fill="currentColor"/>
+		</svg>
+		<span>osu!</span>
+	`,t}var Z=/\b(feat(?:uring)?|ft|with)\b.*$/i,gt=/\b(remaster(?:ed)?|live|radio edit|single version|album version|original mix|official audio|explicit)\b/gi,xt=new Set(["a","an","and","of","the"]);function $(t){return t.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ")}function X(t){let n=t.replace(Z," ").replace(gt," ");return $(n)}function O(t){return t.split(" ").filter(e=>e.length>0&&!xt.has(e))}function yt(t,e){let n=new Set(O(t)),r=new Set(O(e));if(n.size===0||r.size===0)return 0;let o=0;return n.forEach(i=>{r.has(i)&&o++}),2*o/(n.size+r.size)}function ht(t,e){if(t===e)return 1;if(t.length<2||e.length<2)return 0;let n=new Map;for(let o=0;o<t.length-1;o++){let i=t.slice(o,o+2);n.set(i,(n.get(i)||0)+1)}let r=0;for(let o=0;o<e.length-1;o++){let i=e.slice(o,o+2),a=n.get(i)||0;a>0&&(r++,n.set(i,a-1))}return 2*r/(t.length+e.length-2)}function Y(t,e){return!t||!e?0:t===e?1:Math.max(yt(t,e),ht(t,e))}function vt(t,e,n){let r=X(e),o=[n.title,n.title_unicode||""].map(X).filter(Boolean),i=$(t.replace(Z," ")),a=[n.artist,n.artist_unicode||""].map($).filter(Boolean),s=Math.max(...o.map(d=>Y(r,d))),c=Math.max(...a.map(d=>Y(i,d)));return O(r).length===1&&!o.includes(r)||!(s>=.78&&c>=.35||s>=.94&&c>=.15)?0:s*.78+c*.22}function kt(t,e){var a;if(!t||!((a=e.beatmaps)!=null&&a.length))return 0;let n=e.beatmaps.map(s=>s.total_length).filter(Boolean).sort((s,c)=>s-c);if(n.length===0)return 0;let r=n[Math.floor(n.length/2)],o=Math.abs(t-r),i=o/Math.max(t,r);return o<=12||i<=.08?.06:i<=.18?.02:i>=.45?-.12:0}function E(t,e,n,r){return n.map(o=>{let i=vt(t,e,o),a=i>0?i+kt(r,o):0;return{map:o,score:a}}).filter(o=>o.score>0).sort((o,i)=>i.score-o.score).map(o=>Object.assign({},o.map,{_matchConfidence:o.score>=.9?"exact":"probable"}))}var tt="data-osu-checked",T=new Map,B=[],L=!1;function Tt(){let t=document.createElement("span");return t.className="osu-tracklist-badge",t.title="Beatmap available on osu!",t.style.cssText=["display:inline-flex","align-items:center","gap:3px","margin-left:6px","vertical-align:middle","position:relative","top:-1px","background:#FF66AA","border-radius:4px","padding:1px 5px","font-size:9px","font-weight:800","color:#fff","letter-spacing:0.02em","line-height:1.6","cursor:default"].join(";"),t.innerHTML=`
+		<svg width="9" height="9" viewBox="0 0 128 128" fill="white">
+			<circle cx="64" cy="64" r="56" fill="none" stroke="white" stroke-width="18"/>
+			<circle cx="64" cy="64" r="22" fill="white"/>
+		</svg>
+		osu!
+	`,t}function z(t){t.querySelector(".osu-tracklist-badge")||t.appendChild(Tt())}async function wt(){if(!(L||B.length===0)){for(L=!0;B.length>0;){let t=B.shift();if(T.has(t.cacheKey)){T.get(t.cacheKey)&&z(t.titleEl);continue}try{let e=await g(`${t.artist} ${t.title}`),n=E(t.artist,t.title,e).length>0;T.set(t.cacheKey,n),n&&z(t.titleEl)}catch(e){}await new Promise(function(e){setTimeout(e,350)})}L=!1}}function F(t){var a,s,c,p;if(t.getAttribute(tt))return;t.setAttribute(tt,"1");let e=t.querySelector(".main-trackList-rowMainContent .encore-text-body-medium");if(!e)return;let n=t.querySelector(".encore-text-body-small a"),r=(s=(a=e.textContent)==null?void 0:a.trim())!=null?s:"",o=(p=(c=n==null?void 0:n.textContent)==null?void 0:c.trim())!=null?p:"";if(!r)return;let i=`${o}|${r}`.toLowerCase();if(T.has(i)){T.get(i)&&z(e);return}B.push({cacheKey:i,artist:o,title:r,titleEl:e}),wt()}var H=".main-trackList-trackListRow",P=null;function et(){P||(setTimeout(function(){document.querySelectorAll(H).forEach(F)},2e3),P=new MutationObserver(function(t){t.forEach(function(e){e.addedNodes.forEach(function(n){n instanceof Element&&(n.matches(H)?F(n):n.querySelectorAll(H).forEach(F))})})}),P.observe(document.body,{childList:!0,subtree:!0}))}var h=null,I=0;async function nt(){var c,p,l,d,v,j;let t=(p=(c=Spicetify.Player.data)==null?void 0:c.item)==null?void 0:p.metadata;if(!t)return;let e=(d=(l=Spicetify.Player.data)==null?void 0:l.item)==null?void 0:d.uri,n=(v=t.artist_name)!=null?v:"",r=(j=t.title)!=null?j:"",o=`${n} ${r}`.trim(),i=Number(t.duration||t.duration_ms||0),a=i>0?i/1e3:void 0;if(!o||e===C)return;b({currentTrackId:e,currentArtist:n,currentTitle:r}),b({matchedMaps:[],artistMaps:[]}),S(!1),y(),b({searching:!0}),h==null||h.abort(),h=new AbortController;let s=++I;try{let[w,q]=await Promise.all([g(o,h.signal),K(n,h.signal)]);if(s!==I)return;let N=E(n,r,w,a);b({matchedMaps:N,artistMaps:q}),(N.length>0||q.length>0)&&S(!0)}catch(w){w.name!=="AbortError"&&console.error("[spicetify-osu] Search failed:",w)}finally{s===I&&b({searching:!1})}}async function Mt(){var e,n;for(;!((e=Spicetify==null?void 0:Spicetify.Player)!=null&&e.data)||!(Spicetify!=null&&Spicetify.LocalStorage);)await new Promise(r=>setTimeout(r,300));let t=0;for(;t++<20&&!((n=document.querySelector(".main-nowPlayingBar-extraControls"))!=null?n:document.querySelector(".extra-controls-container"));)await new Promise(o=>setTimeout(o,500));J(),et(),Spicetify.Player.addEventListener("songchange",nt),nt()}Mt();})();

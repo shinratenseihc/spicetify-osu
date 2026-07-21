@@ -14,16 +14,18 @@
  * For playlist badges  → tracklist-watcher.ts
  */
 import { searchBeatmapsets, searchBeatmapsetsByArtist } from "./osuApi"
-import { setState, currentTrackId, searching } from "./store"
+import { setState, currentTrackId } from "./store"
 import { injectPlayerButton, setPlayerButtonVisible } from "./player-button"
 import { closePopup } from "./popup"
 import { startTracklistWatcher } from "./tracklist-watcher"
+import { rankMatchingBeatmaps } from "./matching"
 
 // ─── Track change handler ─────────────────────────────────────────────────────
 
-async function onSongChange() {
-	if (searching) return
+let activeSearch: AbortController | null = null
+let searchGeneration = 0
 
+async function onSongChange() {
 	const meta = Spicetify.Player.data?.item?.metadata
 	if (!meta) return
 
@@ -31,6 +33,8 @@ async function onSongChange() {
 	const artist = meta["artist_name"] ?? ""
 	const title = meta["title"] ?? ""
 	const query = `${artist} ${title}`.trim()
+	const durationMs = Number(meta["duration"] || meta["duration_ms"] || 0)
+	const durationSeconds = durationMs > 0 ? durationMs / 1000 : undefined
 
 	if (!query || trackId === currentTrackId) return
 
@@ -39,26 +43,25 @@ async function onSongChange() {
 	setPlayerButtonVisible(false)
 	closePopup()
 	setState({ searching: true })
+	activeSearch?.abort()
+	activeSearch = new AbortController()
+	const generation = ++searchGeneration
 
 	try {
 		const [allMaps, byArtist] = await Promise.all([
-			searchBeatmapsets(query),
-			searchBeatmapsetsByArtist(artist),
+			searchBeatmapsets(query, activeSearch.signal),
+			searchBeatmapsetsByArtist(artist, activeSearch.signal),
 		])
 
-		const matched = allMaps.filter(map => {
-			const t = title.toLowerCase()
-			const a = artist.toLowerCase()
-			return map.title.toLowerCase().includes(t) || t.includes(map.title.toLowerCase())
-				|| map.artist.toLowerCase().includes(a) || a.includes(map.artist.toLowerCase())
-		})
+		if (generation !== searchGeneration) return
+		const matched = rankMatchingBeatmaps(artist, title, allMaps, durationSeconds)
 
 		setState({ matchedMaps: matched, artistMaps: byArtist })
 		if (matched.length > 0 || byArtist.length > 0) setPlayerButtonVisible(true)
 	} catch (e) {
-		console.error("[spicetify-osu] Search failed:", e)
+		if ((e as Error).name !== "AbortError") console.error("[spicetify-osu] Search failed:", e)
 	} finally {
-		setState({ searching: false })
+		if (generation === searchGeneration) setState({ searching: false })
 	}
 }
 
